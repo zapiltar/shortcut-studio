@@ -302,6 +302,7 @@ public static class EmulatorTrophies
         "rpcs3" => ReadRpcs3Unlocks(path),
         "retroachievements" => RetroAchievements.ReadUnlockCache(path),
         "ps3recomp" => ReadPs3RecompUnlocks(path),
+        "lantern" => ReadLanternUnlocks(path),
         "savefile" or "dusklight" => ReadSaveFileUnlocks(npCommId),
         _ => ReadShadPs4Unlocks(path),
     };
@@ -313,6 +314,7 @@ public static class EmulatorTrophies
         "ps3recomp" => "the PC port",
         "savefile" => "your save files",
         "dusklight" => "Dusklight",
+        "lantern" => "Lantern Engine",
         _ => "shadPS4",
     };
 
@@ -447,6 +449,25 @@ public static class EmulatorTrophies
             }
         }
         catch (JsonException) { }
+        return result;
+    }
+
+    /// <summary>
+    /// Lantern Engine (Bloodborne PC) &lt;saves&gt;\trophies.log: "id unix-seconds [source] [role]" per line,
+    /// appended only; the earliest time for an id is its unlock. Ids are the PS4 trophy ids.
+    /// </summary>
+    public static Dictionary<int, long> ReadLanternUnlocks(string path)
+    {
+        var result = new Dictionary<int, long>();
+        var bytes = ReadShared(path);
+        if (bytes == null) return result;
+        foreach (var line in Encoding.UTF8.GetString(bytes).Split('\n'))
+        {
+            var parts = line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length < 2 || !int.TryParse(parts[0], out var id) || !long.TryParse(parts[1], out var ts)) continue;
+            var ms = ts > 100_000_000_000 ? ts : ts * 1000;
+            if (!result.TryGetValue(id, out var seen) || ms < seen) result[id] = ms;
+        }
         return result;
     }
 

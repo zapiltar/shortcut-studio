@@ -115,6 +115,23 @@ local function shadps4_unlocks(path)
     return out
 end
 
+-- Lantern Engine (Bloodborne PC) <saves>\trophies.log: one line per unlock, "id unix-seconds [source] [role]",
+-- appended only. An id can appear more than once; the earliest time is the unlock.
+local function lantern_unlocks(path)
+    local out = {}
+    local s = utils.read_file(path)
+    if not s then return out end
+    for line in s:gmatch("[^\r\n]+") do
+        local id, ts = line:match("^%s*(%d+)%s+(%d+)")
+        id, ts = tonumber(id), tonumber(ts)
+        if id and ts then
+            local ms = (ts > 100000000000) and ts or ts * 1000
+            if not out[id] or ms < out[id] then out[id] = ms end
+        end
+    end
+    return out
+end
+
 -- ---------------------------------------------------------------------------------------------
 -- RetroAchievements: unlocks come from the web API and are cached per game in extras\ra\<gameId>.json
 -- ---------------------------------------------------------------------------------------------
@@ -607,7 +624,8 @@ local function emulator_unlocks(src)
     local reader = shadps4_unlocks
     if src.emulator == "rpcs3" then reader = rpcs3_unlocks
     elseif src.emulator == "retroachievements" then reader = ra_unlocks
-    elseif src.emulator == "ps3recomp" then reader = ps3recomp_unlocks end
+    elseif src.emulator == "ps3recomp" then reader = ps3recomp_unlocks
+    elseif src.emulator == "lantern" then reader = lantern_unlocks end
     local ok, res = pcall(reader, src.unlockFile)
     if ok then return res end
     logger:error("Couldn't read trophies from " .. src.unlockFile .. ": " .. tostring(res))
